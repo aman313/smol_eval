@@ -1,0 +1,7 @@
+# SDFT with LoRA (PEFT) variant
+# Inherits from base.yaml; override sdft.use_peft
+_base: base.yaml
+
+sdft:
+  use_peft: true
+  output_dir: checkpoints/sdft_lora

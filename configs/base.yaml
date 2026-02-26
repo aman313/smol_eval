@@ -1,0 +1,67 @@
+model:
+  name: HuggingFaceTB/SmolLM3-3B
+  torch_dtype: bfloat16
+
+data:
+  flask_dataset: PatronusAI/glider-flask-eval-suite
+  feedback_bench_dataset: PatronusAI/glider-feedback-bench-suite
+  flask_train_ratio: 0.20   # 20% of flask train split used for training
+  feedback_bench_train_ratio: 0.80  # 80% of feedback-bench used for training
+  seed: 42
+
+sft:
+  output_dir: checkpoints/sft
+  learning_rate: 2.0e-5
+  num_train_epochs: 3
+  per_device_train_batch_size: 2
+  gradient_accumulation_steps: 8
+  max_seq_length: 2048
+  warmup_ratio: 0.05
+  lr_scheduler_type: cosine
+  logging_steps: 10
+  save_steps: 100
+  bf16: true
+  fp16: false
+  lora:
+    r: 16
+    lora_alpha: 32
+    lora_dropout: 0.05
+    target_modules:
+      - q_proj
+      - k_proj
+      - v_proj
+      - o_proj
+      - gate_proj
+      - up_proj
+      - down_proj
+
+sdft:
+  output_dir: checkpoints/sdft
+  learning_rate: 2.0e-5
+  num_train_epochs: 1
+  num_prompts_per_batch: 32
+  ref_model_mixup_alpha: 0.01
+  max_prompt_length: 1024
+  max_completion_length: 512
+  use_vllm: false   # default false for SmolLM3 until vLLM support confirmed
+  use_peft: false   # set true for SDFT-LoRA variant
+  vllm_gpu_memory_utilization: 0.3
+  vllm_tensor_parallel_size: 1
+  seed: 42
+  lora:
+    r: 16
+    lora_alpha: 32
+    lora_dropout: 0.05
+    target_modules:
+      - q_proj
+      - k_proj
+      - v_proj
+      - o_proj
+      - gate_proj
+      - up_proj
+      - down_proj
+
+eval:
+  output_dir: results
+  batch_size: 8
+  max_new_tokens: 64

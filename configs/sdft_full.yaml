@@ -1,0 +1,6 @@
+# SDFT without PEFT (full fine-tuning) variant
+_base: base.yaml
+
+sdft:
+  use_peft: false
+  output_dir: checkpoints/sdft_full
