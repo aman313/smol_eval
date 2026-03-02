@@ -189,6 +189,14 @@ def train(
         # Decide report_to: DistilConfig accepts a list or string
         report_to = "wandb" if wandb_mode != "disabled" else "none"
 
+        grad_accum = int(sdft_cfg.get("num_prompts_per_batch", 32))
+        num_epochs = int(sdft_cfg["num_train_epochs"])
+        # Approximate total steps for warmup_steps (warmup_ratio is deprecated in transformers v5.2)
+        total_steps_approx = (num_epochs * len(train_ds)) // (1 * grad_accum)
+        if max_steps is not None and max_steps > 0:
+            total_steps_approx = min(total_steps_approx, max_steps)
+        warmup_steps = max(1, int(total_steps_approx * 0.1))
+
         distil_config = DistilConfig(
             seed=int(data_cfg["seed"]),
             use_vllm=use_vllm,
@@ -197,7 +205,7 @@ def train(
             vllm_gpu_memory_utilization=float(sdft_cfg.get("vllm_gpu_memory_utilization", 0.3)),
             vllm_enable_sleep_mode=True,
             learning_rate=float(sdft_cfg["learning_rate"]),
-            warmup_ratio=0.1,
+            warmup_steps=warmup_steps,
             lr_scheduler_type="cosine",
             logging_steps=1,
             bf16=torch.cuda.is_available(),
@@ -221,6 +229,11 @@ def train(
             num_loss_tokens_to_skip=3,
             max_steps=max_steps if max_steps is not None else -1,
         )
+
+        # Workaround: DistilTrainer expects model.warnings_issued (TRL/transformers internal);
+        # SmolLM3 and some other models don't define it. Set it if missing to avoid AttributeError.
+        if not hasattr(model, "warnings_issued"):
+            model.warnings_issued = {}
 
         trainer = DistilTrainer(
             model=model,
